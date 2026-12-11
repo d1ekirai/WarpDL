@@ -8,7 +8,7 @@
 [![WarpDL Demo](https://img.youtube.com/vi/H5a_NOB4gE8/maxresdefault.jpg)](https://www.youtube.com/watch?v=H5a_NOB4gE8)
 
 ---
-## Features / Можливості
+## Features / 
 
 - **Multi-threaded HTTP/HTTPS downloads** with dynamic chunk work-stealing, pause/resume support, and SHA-256 verification.
 - **HLS (`.m3u8`) & DASH (`.mpd`) stream downloads** with fMP4 muxing and optional lossless time-range trimming (`MM:SS`).
@@ -20,7 +20,7 @@
 
 ---
 
-## Architecture / Архітектура
+## Architecture /
 
 - `crates/warpdl-core` - multi-stream downloader, HLS/DASH parser, MP4/MP3/WAV trimmer & fMP4 remuxer.
 - `crates/warpdl-app` - Windows desktop UI (`WarpDL.exe`), native Win32 tray daemon, local HTTP bridge (`127.0.0.1:48921`).
@@ -29,7 +29,7 @@
 
 ---
 
-## Building from Source / Збірка з вихідного коду
+## Building from Source /
 
 Requirements on Windows:
 - Rust toolchain (`cargo`, `rustc`)
@@ -52,7 +52,7 @@ Build outputs (placed in the parent folder of the repository):
 
 ---
 
-## Installing / Встановлення
+## Installing /
 
 1. Run `WarpDL-Setup.exe` (if Windows SmartScreen shows a warning on an unsigned build, click **More info** → **Run anyway**).
 2. Click **Install WarpDL**, then **Copy extension path**.
