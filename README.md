@@ -56,6 +56,10 @@ Build outputs (placed in the parent folder of the repository):
 4. Click **Start in tray** and pin the WarpDL icon to your browser toolbar.
 
 ---
+## Demo
+[![WarpDL Demo](https://img.youtube.com/vi/SZ92P5n5-C0/maxresdefault.jpg)](https://youtu.be/SZ92P5n5-C0)
+
+---
 
 ## License
 
