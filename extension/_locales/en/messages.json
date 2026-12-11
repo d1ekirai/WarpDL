@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "WarpDL - Download Accelerator",
+    "description": "Extension name shown in the browser and store listing."
+  },
+  "appDesc": {
+    "message": "Intercepts browser downloads for multi-thread acceleration, grabs web media/streams, and sends them to the WarpDL desktop app.",
+    "description": "Extension description shown in the browser and store listing."
+  }
+}

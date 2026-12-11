@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>WarpDL</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 344px;
+      background-color: #09090b;
+      background-image:
+        url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E"),
+        radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 45%, rgba(0, 0, 0, 0) 78%),
+        linear-gradient(155deg, #1b1b1f 0%, #0d0d10 55%, #070709 100%);
+      color: #f4f4f6;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 12px;
+      font-size: 12.5px;
+      line-height: 1.35;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand img {
+      width: 24px;
+      height: 24px;
+      border-radius: 0;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #17171c;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #a6a6b2;
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #666670;
+    }
+    .status-pill.online {
+      color: #f4f4f6;
+    }
+    .status-pill.online .status-dot {
+      background: #34d399;
+      box-shadow: 0 0 6px rgba(52, 211, 153, 0.55);
+    }
+    .icon-btn {
+      width: 26px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 7px;
+      background: #17171c;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #b8b8c4;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.14s, color 0.14s;
+    }
+    .icon-btn:hover, .icon-btn.active {
+      background: #ffffff;
+      color: #0e0e11;
+    }
+
+    .card {
+      background: rgba(22, 22, 27, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .section-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #9c9ca8;
+    }
+    .muted {
+      font-size: 11px;
+      color: #848490;
+    }
+    .hint {
+      font-size: 11px;
+      color: #7c7c88;
+      margin-top: 5px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: #0e0e11;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 8px;
+      color: #f4f4f6;
+      padding: 7px 9px;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.14s;
+    }
+    input[type="text"]:focus {
+      border-color: rgba(255, 255, 255, 0.42);
+    }
+
+    .path-row {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      margin-top: 5px;
+    }
+    .btn-sec {
+      background: #202027;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: #d6d6e0;
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s, color 0.14s;
+    }
+    .btn-sec:hover {
+      background: #2c2c36;
+      color: #ffffff;
+    }
+    .btn-primary {
+      width: 100%;
+      background: #ffffff;
+      color: #0e0e11;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s;
+    }
+    .btn-primary:hover:not(:disabled) { background: #e6e6ea; }
+    .btn-primary:disabled { opacity: 0.45; cursor: default; }
+
+    .pills {
+      display: flex;
+      gap: 5px;
+      margin-top: 5px;
+    }
+    .pill {
+      flex: 1;
+      background: #202027;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #b8b8c4;
+      border-radius: 7px;
+      padding: 4px 0;
+      font-size: 11px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .pill:hover { background: #2a2a33; color: #ffffff; }
+    .pill.active {
+      background: #ffffff;
+      color: #0e0e11;
+      border-color: #ffffff;
+      font-weight: 600;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 215px;
+      overflow-y: auto;
+    }
+    .list::-webkit-scrollbar { width: 4px; }
+    .list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 4px; }
+
+    .dl-item {
+      background: #101014;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      padding: 7px 9px;
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .dl-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .dl-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: #f4f4f6;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+    .dl-meta {
+      font-size: 11px;
+      color: #8c8c98;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .dl-status-txt {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      flex: 1;
+    }
+    .dl-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .mini-btn {
+      background: #1d1d24;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      color: #e4e4ec;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 10.5px;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s;
+    }
+    .mini-btn:hover { background: #ffffff; color: #0e0e11; border-color: #ffffff; }
+    .mini-btn.play {
+      padding: 2px 8px;
+      font-weight: 600;
+    }
+    .mini-btn.play.playing {
+      background: #34d399;
+      border-color: #34d399;
+      color: #07140f;
+    }
+    .mini-btn.danger {
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.25);
+    }
+    .mini-btn.danger:hover {
+      background: #e11d48;
+      border-color: #e11d48;
+      color: #ffffff;
+    }
+    .dl-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2px;
+      background: #ffffff;
+      opacity: 0.75;
+      transition: width 0.2s linear;
+    }
+    .dl-group {
+      background: #101014;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 7px 9px;
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .dl-group-hdr {
+      cursor: pointer;
+    }
+    .dl-group-children {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-top: 7px;
+      padding-top: 7px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .dl-group-children .dl-item {
+      background: #15151b;
+    }
+
+    .player-bar {
+      background: #191920;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .player-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .player-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .player-time {
+      font-size: 10.5px;
+      color: #9c9ca8;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .player-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    input[type="range"].seek {
+      flex: 1;
+      min-width: 0;
+      height: 4px;
+      accent-color: #ffffff;
+      cursor: pointer;
+    }
+    .vol-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .vol-btn {
+      background: transparent;
+      border: 0;
+      color: #c8c8d4;
+      font-size: 12px;
+      cursor: pointer;
+      padding: 0 2px;
+      line-height: 1;
+    }
+    .vol-btn:hover { color: #ffffff; }
+    input[type="range"].vol {
+      width: 62px;
+      height: 4px;
+      accent-color: #ffffff;
+      cursor: pointer;
+    }
+
+    .url-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .send-btn {
+      width: 32px;
+      height: 30px;
+      flex-shrink: 0;
+      border-radius: 8px;
+      border: none;
+      background: #ffffff;
+      color: #0e0e11;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .send-btn:hover { background: #e2e2e8; }
+    .trim-toggle-btn {
+      width: 28px;
+      height: 30px;
+      flex-shrink: 0;
+      border-radius: 8px;
+      background: #17171c;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      color: #b8b8c4;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .trim-toggle-btn:hover, .trim-toggle-btn.active {
+      background: #ffffff;
+      color: #0e0e11;
+    }
+    .trim-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .trim-bar input[type="text"] {
+      width: 72px;
+      padding: 4px 6px;
+      font-size: 11.5px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <img src="icon.png" alt="WarpDL" />
+      <span>WarpDL</span>
+    </div>
+    <div class="header-right">
+      <span id="statusBadge" class="status-pill">
+        <span class="status-dot"></span>
+        <span id="statusLabel" data-i18n="checking">Проверка...</span>
+      </span>
+      <button id="settingsBtn" class="icon-btn" title="Настройки" data-i18n-title="settings_title">⚙</button>
+    </div>
+  </div>
+
+  <div class="card" id="settingsDrawer" style="display: none;">
+    <div class="row" style="margin-bottom: 8px;">
+      <span class="section-title" data-i18n="lang_label">Мова / Language</span>
+      <div class="pills" id="langPills" style="margin-top:0; width: 132px;">
+        <button class="pill" data-lang="uk">UA</button>
+        <button class="pill" data-lang="en">EN</button>
+        <button class="pill" data-lang="ru">RU</button>
+      </div>
+    </div>
+
+    <span class="section-title" data-i18n="save_folder">Папка сохранения</span>
+    <div class="path-row">
+      <input type="text" id="destDirInput" placeholder="Путь загрузки..." data-i18n-placeholder="dest_placeholder" />
+      <button class="btn-sec" id="browseBtn" data-i18n="browse">Обзор</button>
+      <button class="btn-sec" id="openFolderBtn" data-i18n="open">Открыть</button>
+    </div>
+    <div class="hint" id="folderHint" style="margin-bottom: 8px;" data-i18n="folder_synced">Синхронизировано с WarpDL.</div>
+
+    <label class="row" style="cursor:pointer; margin-bottom: 6px;">
+      <span data-i18n="capture_browser">Перехватывать загрузки браузера</span>
+      <input type="checkbox" id="enabledToggle" />
+    </label>
+    <label class="row" style="cursor:pointer; margin-bottom: 6px;">
+      <span data-i18n="auto_sort">Сортировать в папку WarpDL</span>
+      <input type="checkbox" id="autoSortToggle" />
+    </label>
+    <label class="row" style="cursor:pointer; margin-bottom: 8px;">
+      <span data-i18n="notify_done">Уведомлять о завершении</span>
+      <input type="checkbox" id="notifyToggle" />
+    </label>
+
+    <span class="section-title" data-i18n="min_size">Минимальный размер перехвата</span>
+    <div class="pills" id="sizePills">
+      <button class="pill" data-mb="0" data-i18n="size_all">Все</button>
+      <button class="pill" data-mb="5" data-i18n="size_5">5 МБ</button>
+      <button class="pill" data-mb="25" data-i18n="size_25">25 МБ</button>
+      <button class="pill" data-mb="100" data-i18n="size_100">100 МБ</button>
+    </div>
+  </div>
+
+  <div class="card" id="ytCard" style="display: none;">
+    <div class="row" style="margin-bottom: 6px;">
+      <span style="font-weight: 600;" data-i18n="yt_playlist">YouTube Плейлист</span>
+      <span id="ytListLabel" class="muted" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px;"></span>
+    </div>
+    <button class="btn-primary" id="ytPlaylistBtn" data-i18n="yt_btn">↓ Скачать плейлист</button>
+    <div class="hint" id="ytHint" data-i18n="yt_hint">Откроет выбор видео и качества на странице.</div>
+  </div>
+
+  <div class="card" id="scCard" style="display: none;">
+    <div class="row" style="margin-bottom: 6px;">
+      <span style="font-weight: 600;">SoundCloud</span>
+      <span id="scTrackSlug" class="muted" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px;"></span>
+    </div>
+    <button class="btn-primary" id="scDownloadBtn" data-i18n="sc_dl_track">↓ Скачать трек</button>
+    <div class="hint" id="scHint" data-i18n="sc_hint_ready">Готов к загрузке в WarpDL.</div>
+  </div>
+
+  <div class="card" id="sfCard" style="display: none;">
+    <div class="row" style="margin-bottom: 6px;">
+      <span style="font-weight: 600;">SampleFocus</span>
+      <span id="sfSampleName" class="muted" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px;"></span>
+    </div>
+    <button class="btn-primary" id="sfDownloadBtn" data-i18n="sf_btn">↓ Скачать сэмпл</button>
+    <div class="hint" id="sfHint" data-i18n="sc_hint_ready">Готов к загрузке в WarpDL.</div>
+  </div>
+
+  <div class="card" id="ttCard" style="display: none;">
+    <div class="row" style="margin-bottom: 6px;">
+      <span style="font-weight: 600;">TikTok</span>
+      <span id="ttVideoName" class="muted" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px;"></span>
+    </div>
+    <button class="btn-primary" id="ttDownloadBtn" data-i18n="tt_btn">↓ Скачать без водяного знака</button>
+    <div class="hint" id="ttHint" data-i18n="sc_hint_ready">Готов к загрузке в WarpDL.</div>
+  </div>
+
+  <div class="card" id="igCard" style="display: none;">
+    <div class="row" style="margin-bottom: 6px;">
+      <span style="font-weight: 600;">Instagram</span>
+      <span id="igName" class="muted" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px;"></span>
+    </div>
+    <button class="btn-primary" id="igDownloadBtn" data-i18n="ig_btn">↓ Скачать медиа</button>
+    <div class="hint" id="igHint" data-i18n="sc_hint_ready">Готов к загрузке в WarpDL.</div>
+  </div>
+
+  <div class="card" id="xCard" style="display: none;">
+    <div class="row" style="margin-bottom: 6px;">
+      <span style="font-weight: 600;">X (Twitter)</span>
+      <span id="xName" class="muted" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px;"></span>
+    </div>
+    <button class="btn-primary" id="xDownloadBtn" data-i18n="x_btn">↓ Скачать медиа</button>
+    <div class="hint" id="xHint" data-i18n="sc_hint_ready">Готов к загрузке в WarpDL.</div>
+  </div>
+
+  <div class="card" id="mediaCard" style="display: none;">
+    <div class="row" style="margin-bottom: 6px;">
+      <span class="section-title" data-i18n="page_media">Видео на странице</span>
+      <span id="mediaCount" class="muted"></span>
+    </div>
+    <div class="list" id="mediaList" style="max-height: 112px;"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom: 7px;">
+      <span class="section-title" data-i18n="downloads">Загрузки</span>
+      <button class="mini-btn" id="clearFinishedBtn" style="display: none;" data-i18n="clear">Очистить</button>
+    </div>
+    <div class="list" id="recentList">
+      <div class="hint" style="margin-top:0;" data-i18n="empty_list">Пока пусто. Вставьте ссылку ниже или скачайте из браузера.</div>
+    </div>
+  </div>
+
+  <div class="player-bar" id="playerBar" style="display: none;">
+    <div class="player-top">
+      <button class="mini-btn play" id="playerToggleBtn">⏸</button>
+      <div class="player-title" id="playerTitle">-</div>
+      <span class="player-time" id="playerTime">0:00</span>
+      <button class="mini-btn" id="playerStopBtn" title="Закрыть плеер" data-i18n-title="close_player">✕</button>
+    </div>
+    <div class="player-controls">
+      <input type="range" class="seek" id="playerSeek" min="0" max="100" value="0" step="0.5" />
+      <div class="vol-wrap">
+        <button class="vol-btn" id="playerMuteBtn" title="Звук" data-i18n-title="sound">🔊</button>
+        <input type="range" class="vol" id="playerVol" min="0" max="100" value="100" step="1" title="Громкость" data-i18n-title="volume" />
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 0; padding: 8px;">
+    <div class="trim-bar" id="trimBar" style="display: none;">
+      <span class="muted" data-i18n="trim_from">✂ От</span>
+      <input type="text" id="trimStartInput" placeholder="0:00" />
+      <span class="muted" data-i18n="trim_to">До</span>
+      <input type="text" id="trimEndInput" placeholder="конец" data-i18n-placeholder="trim_end_ph" />
+      <button class="mini-btn" id="trimClearBtn" title="Очистить" data-i18n-title="trim_clear" style="margin-left:auto;">✕</button>
+    </div>
+    <div class="url-row">
+      <input type="text" id="manualUrl" placeholder="Вставить http/https ссылку..." data-i18n-placeholder="url_ph" />
+      <button class="trim-toggle-btn" id="trimToggleBtn" title="Обрезка по времени" data-i18n-title="trim_toggle_title">✂</button>
+      <button class="send-btn" id="sendBtn" title="Скачать в WarpDL" data-i18n-title="send_title">↓</button>
+    </div>
+    <div class="hint" id="hintText" style="display: none;"></div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

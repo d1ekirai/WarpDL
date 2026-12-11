@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "WarpDL - Ускоритель загрузок",
+    "description": "Extension name shown in the browser and store listing."
+  },
+  "appDesc": {
+    "message": "Перехватывает загрузки браузера для многопоточного ускорения, находит медиа и потоки и передаёт их в приложение WarpDL.",
+    "description": "Extension description shown in the browser and store listing."
+  }
+}

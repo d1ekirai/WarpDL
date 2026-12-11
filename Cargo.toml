@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/warpdl-core",
+    "crates/warpdl-app",
+    "crates/warpdl-setup",
+]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
