@@ -1,4 +1,4 @@
-# WarpDL — Multi-Threaded Download Manager & Browser Extension
+# WarpDL - Multi-Threaded Download Manager & Browser Extension
 
 **WarpDL** is a fast, lightweight Windows download accelerator written in Rust (`warpdl-core` + `egui`/`eframe`) paired with a Manifest V3 browser extension for Chromium browsers (Chrome, Edge, Brave, Opera, Vivaldi).
 
@@ -18,10 +18,10 @@
 
 ## Architecture / Архітектура
 
-- `crates/warpdl-core` — multi-stream downloader, HLS/DASH parser, MP4/MP3/WAV trimmer & fMP4 remuxer.
-- `crates/warpdl-app` — Windows desktop UI (`WarpDL.exe`), native Win32 tray daemon, local HTTP bridge (`127.0.0.1:48921`).
-- `crates/warpdl-setup` — Windows installer & uninstaller (`WarpDL-Setup.exe`) with embedded `WarpDL.exe` and extension bundle.
-- `extension/` — Manifest V3 browser extension (`_locales/{en,uk,ru}`, icons `16`/`32`/`48`/`128`).
+- `crates/warpdl-core` - multi-stream downloader, HLS/DASH parser, MP4/MP3/WAV trimmer & fMP4 remuxer.
+- `crates/warpdl-app` - Windows desktop UI (`WarpDL.exe`), native Win32 tray daemon, local HTTP bridge (`127.0.0.1:48921`).
+- `crates/warpdl-setup` - Windows installer & uninstaller (`WarpDL-Setup.exe`) with embedded `WarpDL.exe` and extension bundle.
+- `extension/` - Manifest V3 browser extension (`_locales/{en,uk,ru}`, icons `16`/`32`/`48`/`128`).
 
 ---
 
@@ -38,13 +38,13 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
 Build outputs (placed in the parent folder of the repository):
-- `WarpDL-Release/WarpDL.exe` — standalone desktop app
-- `WarpDL-Release/WarpDL-Setup.exe` — GUI installer (also registers `Uninstall.exe`)
-- `WarpDL-Release/WarpDL-Installer.zip` — installer + multilingual `README.txt`
-- `WarpDL-Release/WarpDL-Extension/` — unpacked extension folder
+- `WarpDL-Release/WarpDL.exe` - standalone desktop app
+- `WarpDL-Release/WarpDL-Setup.exe` - GUI installer (also registers `Uninstall.exe`)
+- `WarpDL-Release/WarpDL-Installer.zip` - installer + multilingual `README.txt`
+- `WarpDL-Release/WarpDL-Extension/` - unpacked extension folder
 - `WarpDL-Release/WarpDL-Extension-Full.zip` — full extension package (Edge Add-ons / manual install)
-- `WarpDL-Release/WarpDL-Extension-CWS.zip` — Chrome Web Store package (excludes YouTube hooks to comply with CWS policies)
-- `WarpDL-Release/SHA256SUMS.txt` — SHA-256 checksums for all release binaries & archives
+- `WarpDL-Release/WarpDL-Extension-CWS.zip` - Chrome Web Store package (excludes YouTube hooks to comply with CWS policies)
+- `WarpDL-Release/SHA256SUMS.txt` - SHA-256 checksums for all release binaries & archives
 
 ---
 
