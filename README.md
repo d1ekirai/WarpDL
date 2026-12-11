@@ -3,7 +3,11 @@
 **WarpDL** is a fast, lightweight Windows download accelerator written in Rust (`warpdl-core` + `egui`/`eframe`) paired with a Manifest V3 browser extension for Chromium browsers (Chrome, Edge, Brave, Opera, Vivaldi).
 
 ---
+## Demo
 
+[![WarpDL Demo](https://img.youtube.com/vi/H5a_NOB4gE8/maxresdefault.jpg)](https://www.youtube.com/watch?v=H5a_NOB4gE8)
+
+---
 ## Features / Можливості
 
 - **Multi-threaded HTTP/HTTPS downloads** with dynamic chunk work-stealing, pause/resume support, and SHA-256 verification.
@@ -56,10 +60,7 @@ Build outputs (placed in the parent folder of the repository):
 4. Click **Start in tray** and pin the WarpDL icon to your browser toolbar.
 
 ---
-## Demo
-[![WarpDL Demo](https://img.youtube.com/vi/SZ92P5n5-C0/maxresdefault.jpg)](https://youtu.be/SZ92P5n5-C0)
 
----
 
 ## License
 
