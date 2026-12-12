@@ -110,68 +110,221 @@
     return null;
   }
 
+  const VISITOR_CACHE_TTL_MS = 15 * 60 * 1000;
+  let cachedCleanVisitor = { value: null, at: 0 };
+
+  async function fetchWithTimeout(url, opts, timeoutMs) {
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const nextOpts = ctrl ? { ...opts, signal: ctrl.signal } : opts;
+      return await fetch(url, nextOpts);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function fetchFreshVisitorData(entry) {
+    try {
+      const resp = await fetchWithTimeout(
+        "/youtubei/v1/visitor_id?prettyPrint=false",
+        {
+          method: "POST",
+          credentials: "omit",
+          headers: { "Content-Type": "application/json", ...(entry.headers || {}) },
+          body: JSON.stringify({ context: { client: { ...entry.ctx } } })
+        },
+        2500
+      );
+      if (!resp.ok) return null;
+      const json = await resp.json().catch(() => null);
+      const vd = json && json.responseContext && json.responseContext.visitorData;
+      return vd ? String(vd) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function pickProbeFormat(sd) {
+    if (!sd || typeof sd !== "object") return null;
+    const adaptive = Array.isArray(sd.adaptiveFormats) ? sd.adaptiveFormats : [];
+    const formats = Array.isArray(sd.formats) ? sd.formats : [];
+    const all = [...adaptive, ...formats].filter((f) => f && typeof f.url === "string" && f.url);
+    return (
+      all.find((f) => String(f.mimeType || "").toLowerCase().startsWith("audio/mp4") && Number(f.contentLength) > 0) ||
+      all.find((f) => String(f.mimeType || "").toLowerCase().startsWith("video/mp4") && Number(f.contentLength) > 0) ||
+      all[0] ||
+      null
+    );
+  }
+
+  function urlHasBlockedExperiment(urlStr) {
+    try {
+      const fexp = new URL(urlStr).searchParams.get("fexp") || "";
+      return fexp.split(",").includes("52227522");
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function isStreamUrlRestricted(sd) {
+    const fmt = pickProbeFormat(sd);
+    if (!fmt || !fmt.url) return false;
+    if (urlHasBlockedExperiment(fmt.url)) return true;
+
+    const cl = Number(fmt.contentLength || 0);
+    const useMidRange = Number.isFinite(cl) && cl > 4096;
+    const mid = useMidRange ? Math.floor(cl / 2) : 0;
+    try {
+      const resp = await fetchWithTimeout(
+        fmt.url,
+        useMidRange
+          ? { method: "GET", credentials: "omit", headers: { Range: `bytes=${mid}-${mid}` } }
+          : { method: "HEAD", credentials: "omit" },
+        2500
+      );
+      try {
+        if (resp.body && typeof resp.body.cancel === "function") {
+          resp.body.cancel().catch(() => {});
+        }
+      } catch (_) {}
+      return resp.status === 403;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function requestPlayerOnce(videoId, entry, visitorData, sts, pageHl) {
+    const clientCtx = visitorData ? { ...entry.ctx, visitorData } : { ...entry.ctx };
+    if (entry.needsPlaybackCtx && pageHl) {
+      clientCtx.hl = pageHl;
+    }
+    const headers = { "Content-Type": "application/json", ...(entry.headers || {}) };
+    if (visitorData) headers["X-Goog-Visitor-Id"] = visitorData;
+    const bodyObj = {
+      videoId,
+      context: { client: clientCtx },
+      contentCheckOk: true,
+      racyCheckOk: true
+    };
+    if (entry.needsPlaybackCtx) {
+      bodyObj.playbackContext = {
+        contentPlaybackContext: {
+          html5Preference: "HTML5_PREF_WANTS",
+          signatureTimestamp: sts
+        }
+      };
+    }
+    const resp = await fetchWithTimeout(
+      "/youtubei/v1/player?prettyPrint=false",
+      {
+        method: "POST",
+        credentials: "omit",
+        headers,
+        body: JSON.stringify(bodyObj)
+      },
+      6000
+    );
+    if (!resp.ok) {
+      return { ok: false, error: `yt_http_${resp.status}` };
+    }
+    const data = await resp.json();
+    const status = data && data.playabilityStatus && data.playabilityStatus.status;
+    if (status !== "OK") {
+      return {
+        ok: false,
+        error: (data && data.playabilityStatus && data.playabilityStatus.reason) || status || "unplayable"
+      };
+    }
+    return { ok: true, data };
+  }
+
   async function fetchPlayerForVideo(videoId) {
     let lastErr = "player_unavailable";
     let fallbackRes = null;
-    const visitorData = getVisitorData();
+    const pageVisitorData = getVisitorData();
     const sts = getSignatureTimestamp();
     const pageHl = getPageHl();
     const activeAudioTrack = getActiveAudioTrack();
+
     for (const entry of CLIENTS) {
-      try {
-        const clientCtx = visitorData ? { ...entry.ctx, visitorData } : { ...entry.ctx };
-        if (entry.needsPlaybackCtx && pageHl) {
-          clientCtx.hl = pageHl;
-        }
-        const headers = { "Content-Type": "application/json", ...(entry.headers || {}) };
-        if (visitorData) headers["X-Goog-Visitor-Id"] = visitorData;
-        const bodyObj = {
-          videoId,
-          context: { client: clientCtx },
-          contentCheckOk: true,
-          racyCheckOk: true
-        };
-        if (entry.needsPlaybackCtx) {
-          bodyObj.playbackContext = {
-            contentPlaybackContext: {
-              html5Preference: "HTML5_PREF_WANTS",
-              signatureTimestamp: sts
+      if (entry.ctx.clientName === "VISIONOS") {
+        const triedVds = new Set();
+        const maxFreshAttempts = 4;
+        for (let attempt = 0; attempt < maxFreshAttempts; attempt += 1) {
+          try {
+            let vd = null;
+            if (
+              attempt === 0 &&
+              cachedCleanVisitor.value &&
+              Date.now() - cachedCleanVisitor.at < VISITOR_CACHE_TTL_MS
+            ) {
+              vd = cachedCleanVisitor.value;
+            } else {
+              vd = await fetchFreshVisitorData(entry);
             }
-          };
+            if (!vd || triedVds.has(vd)) {
+              cachedCleanVisitor = { value: null, at: 0 };
+              continue;
+            }
+            triedVds.add(vd);
+
+            const res = await requestPlayerOnce(videoId, entry, vd, sts, pageHl);
+            if (!res.ok) {
+              lastErr = res.error;
+              cachedCleanVisitor = { value: null, at: 0 };
+              continue;
+            }
+            const sd = res.data && res.data.streamingData;
+            if (!sd) continue;
+
+            const payload = {
+              ok: true,
+              data: res.data,
+              clientUa: entry.ua,
+              clientName: entry.ctx.clientName,
+              activeAudioTrack
+            };
+            const restricted = await isStreamUrlRestricted(sd);
+            if (!restricted) {
+              cachedCleanVisitor = { value: vd, at: Date.now() };
+              return payload;
+            }
+            cachedCleanVisitor = { value: null, at: 0 };
+            if (!fallbackRes) fallbackRes = payload;
+          } catch (e) {
+            lastErr = String(e && e.message ? e.message : e);
+            cachedCleanVisitor = { value: null, at: 0 };
+          }
         }
-        const resp = await fetch("/youtubei/v1/player?prettyPrint=false", {
-          method: "POST",
-          credentials: "omit",
-          headers,
-          body: JSON.stringify(bodyObj)
-        });
-        if (!resp.ok) {
-          lastErr = `yt_http_${resp.status}`;
+      }
+
+      try {
+        const res = await requestPlayerOnce(videoId, entry, pageVisitorData, sts, pageHl);
+        if (!res.ok) {
+          lastErr = res.error;
           continue;
         }
-        const data = await resp.json();
-        const status = data && data.playabilityStatus && data.playabilityStatus.status;
-        if (status !== "OK") {
-          lastErr = (data && data.playabilityStatus && data.playabilityStatus.reason) || status || "unplayable";
-          continue;
-        }
-        const sd = data && data.streamingData;
+        const sd = res.data && res.data.streamingData;
         if (sd) {
           const payload = {
             ok: true,
-            data,
+            data: res.data,
             clientUa: entry.ua,
             clientName: entry.ctx.clientName,
             activeAudioTrack
           };
-          const hasProg = Array.isArray(sd.formats) && sd.formats.some((f) => f && f.url);
-          if (
-            entry.ctx.clientName === "VISIONOS" ||
-            entry.ctx.clientName === "ANDROID_VR" ||
-            hasProg ||
-            sd.hlsManifestUrl
-          ) {
-            return payload;
+          const restricted = await isStreamUrlRestricted(sd);
+          if (!restricted) {
+            const hasProg = Array.isArray(sd.formats) && sd.formats.some((f) => f && f.url);
+            if (
+              entry.ctx.clientName === "VISIONOS" ||
+              entry.ctx.clientName === "ANDROID_VR" ||
+              hasProg ||
+              sd.hlsManifestUrl
+            ) {
+              return payload;
+            }
           }
           if (!fallbackRes) {
             fallbackRes = payload;

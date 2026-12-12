@@ -76,6 +76,15 @@ const MIN_MULTISTREAM_SIZE: u64 = 1024 * 1024; // 1 MiB
 const MIN_STEAL_BYTES: u64 = 1024 * 1024; // 1 MiB remaining before a free worker steals half
 const WRITE_BUFFER_BYTES: usize = 2 * 1024 * 1024; // 2 MiB per flush
 const MAX_CHUNK_RETRIES: u32 = 12;
+const MAX_GOOGLEVIDEO_RANGE_BYTES: u64 = 4 * 1024 * 1024; // Avoid YouTube CDN throttling on >10 MiB Range requests
+
+fn cap_range_end_for_url(url: &str, start: u64, end: u64) -> u64 {
+    if url.contains(".googlevideo.com/") {
+        end.min(start.saturating_add(MAX_GOOGLEVIDEO_RANGE_BYTES - 1))
+    } else {
+        end
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum DownloadState {
@@ -1910,11 +1919,13 @@ where
                     break;
                 }
                 let rs = remote_s + cur_local;
+                let req_re = cap_range_end_for_url(&w_url, rs, remote_e);
+                let expected_sub = (req_re.saturating_sub(rs) + 1).min(need_len - cur_local);
                 let req = apply_extra_headers_for_url(
                     w_client
                         .get(&w_url)
                         .header(ACCEPT_ENCODING, "identity")
-                        .header(RANGE, format!("bytes={rs}-{remote_e}")),
+                        .header(RANGE, format!("bytes={rs}-{req_re}")),
                     &w_extra,
                     Some(&w_url),
                     Some(&w_url),
@@ -1928,7 +1939,8 @@ where
                     Ok(r) if r.status() == StatusCode::PARTIAL_CONTENT => {
                         let mut stream = r.bytes_stream();
                         let mut buf_start_local = cur_local;
-                        while cur_local < need_len {
+                        let mut sub_got = 0u64;
+                        while cur_local < need_len && sub_got < expected_sub {
                             let item = tokio::select! {
                                 it = stream.next() => it,
                                 _ = w_ctrl.changed() => break,
@@ -1939,9 +1951,14 @@ where
                                     if chunk.is_empty() {
                                         continue;
                                     }
-                                    let take = chunk.len().min((need_len - cur_local) as usize);
+                                    let sub_rem = expected_sub.saturating_sub(sub_got) as usize;
+                                    let take = chunk.len().min((need_len - cur_local) as usize).min(sub_rem);
+                                    if take == 0 {
+                                        break;
+                                    }
                                     buf.extend_from_slice(&chunk[..take]);
                                     cur_local += take as u64;
+                                    sub_got += take as u64;
                                     let tot_now = w_cnt.fetch_add(take as u64, Ordering::Relaxed) + take as u64;
                                     w_cb(tot_now.min(total_target), total_target);
 
@@ -1967,6 +1984,9 @@ where
                                 }
                                 None => break,
                             }
+                        }
+                        if sub_got >= expected_sub {
+                            retries = 0;
                         }
                         flush_range_buf(
                             &mut buf,
@@ -3341,7 +3361,9 @@ async fn download_segment(
             return Ok(());
         }
 
-        let range_header = format!("bytes={range_start}-{range_end}");
+        let req_end = cap_range_end_for_url(url, range_start, range_end);
+        let expected_subrange = req_end.saturating_sub(range_start) + 1;
+        let range_header = format!("bytes={range_start}-{req_end}");
         let send_fut = apply_extra_headers_for_url(
             client
                 .get(url)
@@ -3444,6 +3466,7 @@ async fn download_segment(
         let mut spare_buf: Vec<u8> = Vec::with_capacity(WRITE_BUFFER_BYTES);
         let mut pending_write: Option<PendingWrite> = None;
         let mut errored = false;
+        let mut subrange_received = 0u64;
 
         loop {
             tokio::select! {
@@ -3465,8 +3488,10 @@ async fn download_segment(
                             let (slice_len, remaining) = {
                                 let mut g = scheduler.lock().unwrap();
                                 let (cur_pos, cur_end) = g.current_bounds(seg_idx);
-                                let rem = (cur_end + 1)
+                                let seg_rem = (cur_end + 1)
                                     .saturating_sub(cur_pos + buf.len() as u64) as usize;
+                                let sub_rem = expected_subrange.saturating_sub(subrange_received) as usize;
+                                let rem = seg_rem.min(sub_rem);
                                 if rem == 0 {
                                     (0, 0)
                                 } else {
@@ -3483,6 +3508,7 @@ async fn download_segment(
                             let slice = &bytes[..slice_len];
                             if !slice.is_empty() {
                                 buf.extend_from_slice(slice);
+                                subrange_received += slice.len() as u64;
                                 total_dl.fetch_add(slice.len() as u64, Ordering::Relaxed);
                             }
                             if buf.len() >= WRITE_BUFFER_BYTES {
@@ -3500,7 +3526,7 @@ async fn download_segment(
                                     return Ok(());
                                 }
                             }
-                            if slice.len() == remaining {
+                            if slice.len() == remaining || subrange_received >= expected_subrange {
                                 break;
                             }
                         }
@@ -3521,6 +3547,11 @@ async fn download_segment(
         let seg_done = flush_all_pending(seg_idx, &mut buf, &mut spare_buf, file, scheduler, total_dl, &mut pending_write).await?;
         if seg_done {
             return Ok(());
+        }
+
+        if !errored && subrange_received >= expected_subrange {
+            retries = 0;
+            continue;
         }
 
         if errored {
@@ -6091,6 +6122,122 @@ mod tests {
         assert_eq!(out, expected);
         assert!(out.is_file());
         assert_eq!(last_snap.lock().unwrap().as_ref(), Some(&expected));
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn cap_range_end_for_googlevideo_caps_to_4mib() {
+        let gv = "https://rr1---sn.googlevideo.com/videoplayback?itag=299";
+        assert_eq!(
+            cap_range_end_for_url(gv, 0, 100_000_000),
+            MAX_GOOGLEVIDEO_RANGE_BYTES - 1
+        );
+        assert_eq!(cap_range_end_for_url(gv, 10_000_000, 11_000_000), 11_000_000);
+        assert_eq!(
+            cap_range_end_for_url("https://cdn.example.com/file.bin", 0, 100_000_000),
+            100_000_000
+        );
+    }
+
+    #[tokio::test]
+    async fn googlevideo_multistream_caps_each_range_request_to_4mib() {
+        let size = 9 * 1024 * 1024 + 123;
+        let payload: Vec<u8> = (0..size).map(|i| ((i * 17 + 3) % 251) as u8).collect();
+        let payload = Arc::new(payload);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let max_seen_span = Arc::new(AtomicU64::new(0));
+        let max_seen_ref = Arc::clone(&max_seen_span);
+
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let data = Arc::clone(&payload);
+                let max_span = Arc::clone(&max_seen_ref);
+                tokio::spawn(async move {
+                    loop {
+                        let mut buf = [0u8; 4096];
+                        let n = match sock.read(&mut buf).await {
+                            Ok(n) if n > 0 => n,
+                            _ => return,
+                        };
+                        let req = String::from_utf8_lossy(&buf[..n]);
+                        let first_line = req.lines().next().unwrap_or("");
+                        let is_head = first_line.starts_with("HEAD ");
+                        let range_hdr = req
+                            .lines()
+                            .find(|l| l.to_ascii_lowercase().starts_with("range:"))
+                            .and_then(|l| l.split_once(':'))
+                            .map(|(_, v)| v.trim().to_string());
+
+                        if let Some(r) = range_hdr.and_then(|v| v.strip_prefix("bytes=").map(str::to_string)) {
+                            let (s_str, e_str) = r.split_once('-').unwrap_or(("0", ""));
+                            let start: usize = s_str.parse().unwrap_or(0);
+                            let end: usize = if e_str.is_empty() {
+                                data.len() - 1
+                            } else {
+                                e_str.parse::<usize>().unwrap_or(data.len() - 1).min(data.len() - 1)
+                            };
+                            let span = (end - start + 1) as u64;
+                            max_span.fetch_max(span, Ordering::SeqCst);
+                            let slice = &data[start..=end];
+                            let hdr = format!(
+                                "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {}-{}/{}\r\nAccept-Ranges: bytes\r\nConnection: keep-alive\r\n\r\n",
+                                slice.len(),
+                                start,
+                                end,
+                                data.len()
+                            );
+                            if sock.write_all(hdr.as_bytes()).await.is_err() {
+                                return;
+                            }
+                            if !is_head && sock.write_all(slice).await.is_err() {
+                                return;
+                            }
+                        } else {
+                            let hdr = format!(
+                                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nConnection: keep-alive\r\n\r\n",
+                                data.len()
+                            );
+                            if sock.write_all(hdr.as_bytes()).await.is_err() {
+                                return;
+                            }
+                            if !is_head && sock.write_all(&data).await.is_err() {
+                                return;
+                            }
+                        }
+                    }
+                });
+            }
+        });
+
+        let url = format!("http://{addr}/.googlevideo.com/videoplayback");
+        let temp_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test_tmp_gv_cap");
+        let _ = fs::remove_dir_all(&temp_dir);
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        let (_tx, rx) = watch::channel(ControlSignal::Run);
+        let out = run_download(
+            DownloadConfig {
+                url,
+                secondary_url: None,
+                dest_dir: temp_dir.clone(),
+                threads: 1,
+                custom_filename: Some("gv.mp4".to_string()),
+                extra_headers: RequestHeaders::default(),
+                trim: None,
+                auto_sort: false,
+                subfolder: None,
+                metadata: None,
+            },
+            rx,
+            |_| {},
+        )
+        .await
+        .unwrap();
+
+        let downloaded = fs::read(&out).unwrap();
+        assert_eq!(downloaded.len(), size);
+        assert!(max_seen_span.load(Ordering::SeqCst) <= MAX_GOOGLEVIDEO_RANGE_BYTES);
         let _ = fs::remove_dir_all(&temp_dir);
     }
 }

@@ -1723,6 +1723,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return;
   }
 
+  if (msg.type === "warpdl_wake_app") {
+    triggerProtocolWake();
+    if (pollTimer) clearTimeout(pollTimer);
+    pollTimer = setTimeout(pollStatusLoop, 600);
+    return;
+  }
+
   if (msg.type === "warpdl_fetch_sc_cid") {
     (async () => {
       try {

@@ -4,6 +4,9 @@ const VIDEO_M4A_EXT_RE = /\.(mp4|m4v|mov)$/i;
 
 const statusBadge = document.getElementById("statusBadge");
 const statusLabel = document.getElementById("statusLabel");
+const offlineCard = document.getElementById("offlineCard");
+const downloadAppBtn = document.getElementById("downloadAppBtn");
+const wakeAppBtn = document.getElementById("wakeAppBtn");
 const settingsBtn = document.getElementById("settingsBtn");
 const settingsDrawer = document.getElementById("settingsDrawer");
 const destDirInput = document.getElementById("destDirInput");
@@ -557,6 +560,7 @@ async function fetchStatus() {
     lastOnline = true;
     statusLabel.textContent = tr("connected");
     statusBadge.classList.add("online");
+    if (offlineCard) offlineCard.style.display = "none";
 
     const srvLang = normalizeLang(data.lang);
     if (srvLang && srvLang !== currentLang) {
@@ -579,6 +583,7 @@ async function fetchStatus() {
     lastOnline = false;
     statusLabel.textContent = tr("not_running");
     statusBadge.classList.remove("online");
+    if (offlineCard) offlineCard.style.display = "block";
     return false;
   } finally {
     clearTimeout(t);
@@ -1556,6 +1561,19 @@ sendBtn.addEventListener("click", async () => {
 manualUrl.addEventListener("keydown", (e) => {
   if (e.key === "Enter") sendBtn.click();
 });
+
+if (downloadAppBtn) {
+  downloadAppBtn.addEventListener("click", () => {
+    chrome.tabs.create({ url: "https://github.com/d1ekirai/WarpDL/releases/latest" });
+  });
+}
+
+if (wakeAppBtn) {
+  wakeAppBtn.addEventListener("click", () => {
+    chrome.runtime.sendMessage({ type: "warpdl_wake_app" }).catch(() => {});
+    setTimeout(fetchStatus, 800);
+  });
+}
 
 clearFinishedBtn.addEventListener("click", async () => {
   await fetch(`${BRIDGE_BASE}/clear`, { method: "POST" }).catch(() => {});

@@ -392,6 +392,24 @@
       justify-content: center;
     }
     .send-btn:hover { background: #e2e2e8; }
+    .offline-card {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.06) 0%, rgba(22, 22, 27, 0.9) 100%);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+    .offline-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .offline-actions .btn-primary {
+      flex: 1;
+      padding: 6px 10px;
+      font-size: 11.5px;
+    }
+    .offline-actions .btn-sec {
+      padding: 6px 10px;
+      font-size: 11.5px;
+    }
     .trim-toggle-btn {
       width: 28px;
       height: 30px;
@@ -439,6 +457,15 @@
         <span id="statusLabel" data-i18n="checking">Проверка...</span>
       </span>
       <button id="settingsBtn" class="icon-btn" title="Настройки" data-i18n-title="settings_title">⚙</button>
+    </div>
+  </div>
+
+  <div class="card offline-card" id="offlineCard" style="display: none;">
+    <div style="font-weight: 600; font-size: 12px;" data-i18n="app_req_title">Нужен десктопный WarpDL</div>
+    <div class="hint" style="margin-top: 3px; color: #a6a6b2;" data-i18n="app_req_desc">Установите программу для Windows (0% CPU в трее) или запустите её, если уже установлена.</div>
+    <div class="offline-actions">
+      <button class="btn-primary" id="downloadAppBtn" data-i18n="app_req_dl">↓ Скачать WarpDL</button>
+      <button class="btn-sec" id="wakeAppBtn" data-i18n="app_req_wake">Запустить</button>
     </div>
   </div>
 

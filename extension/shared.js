@@ -286,7 +286,11 @@
       sc_region_short: "Недоступний у регіоні",
       sc_pl_tracks_summary: "{title} ({n} треків)",
       offscreen_play_err: "Не вдалося відтворити трек",
-      offscreen_err_generic: "Помилка відтворення"
+      offscreen_err_generic: "Помилка відтворення",
+      app_req_title: "Потрібен десктопний WarpDL",
+      app_req_desc: "Встановіть програму для Windows (0% CPU у треї) або запустіть її, якщо вже встановлена.",
+      app_req_dl: "↓ Завантажити WarpDL",
+      app_req_wake: "Запустити"
     },
     en: {
       checking: "Checking...",
@@ -524,7 +528,11 @@
       sc_region_short: "Unavailable in region",
       sc_pl_tracks_summary: "{title} ({n} tracks)",
       offscreen_play_err: "Failed to play track",
-      offscreen_err_generic: "Playback error"
+      offscreen_err_generic: "Playback error",
+      app_req_title: "WarpDL Desktop App Required",
+      app_req_desc: "Install the Windows app (0% idle CPU) or launch it if already installed.",
+      app_req_dl: "↓ Download WarpDL",
+      app_req_wake: "Launch"
     },
     ru: {
       checking: "Проверка...",
@@ -762,7 +770,11 @@
       sc_region_short: "Недоступен в регионе",
       sc_pl_tracks_summary: "{title} ({n} треков)",
       offscreen_play_err: "Не удалось воспроизвести трек",
-      offscreen_err_generic: "Ошибка воспроизведения"
+      offscreen_err_generic: "Ошибка воспроизведения",
+      app_req_title: "Нужен десктопный WarpDL",
+      app_req_desc: "Установите программу для Windows (0% CPU в трее) или запустите её, если уже установлена.",
+      app_req_dl: "↓ Скачать WarpDL",
+      app_req_wake: "Запустить"
     }
   };
 
